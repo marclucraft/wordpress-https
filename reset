@@ -1,0 +1,48 @@
+#!/bin/bash
+
+set -e  # Exit on any error
+
+# Load environment if present
+if [[ -f ".env" ]]; then
+  set -o allexport; source .env; set +o allexport
+else
+  echo "No .env file found – continuing with limited cleanup."
+fi
+
+echo "=== Stopping and removing Docker containers, networks, and volumes ==="
+if command -v docker-compose >/dev/null 2>&1; then
+  docker-compose down -v --remove-orphans || true
+else
+  echo "Warning: docker-compose not found, skipping container cleanup."
+fi
+
+echo "=== Removing generated Nginx and OpenSSL files ==="
+rm -f proxy/conf/nginx.conf
+rm -f openssl.conf
+
+echo "=== Removing generated certificates under proxy/certs ==="
+rm -rf proxy/certs/*
+
+# Clean up /etc/hosts entry if SITE_URL is known
+if [[ -n "${SITE_URL:-}" ]]; then
+  echo "=== Attempting to remove managed /etc/hosts entry for ${SITE_URL} ==="
+  # Remove only the line(s) we manage, marked with '# wordpress-https'
+  sudo sed -i '' '/# wordpress-https$/d' /etc/hosts || echo "Warning: failed to edit /etc/hosts"
+
+  echo "=== Attempting to remove ${SITE_URL} certificate from macOS System keychain ==="
+  if security find-certificate -c "${SITE_URL}" /Library/Keychains/System.keychain >/dev/null 2>&1; then
+    sudo security delete-certificate -c "${SITE_URL}" /Library/Keychains/System.keychain || \
+      echo "Warning: unable to delete certificate for ${SITE_URL} from System keychain."
+  else
+    echo "No trusted certificate found in System keychain for ${SITE_URL}."
+  fi
+else
+  echo "SITE_URL is not set; skipping /etc/hosts and keychain cleanup."
+fi
+
+echo "=== Reset complete ==="
+echo "Repository files are back to a 'new' state. You can now:"
+echo "  1) Recreate your .env (e.g. cp env.example .env)"
+echo "  2) Run ./setup to regenerate certs and containers."
+
+

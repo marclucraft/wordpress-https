@@ -1,0 +1,55 @@
+#!/bin/bash
+
+set -e  # Exit on any error
+set -o allexport; source .env; set +o allexport
+
+CERTS_DIR="proxy/certs"
+CERT_FILE="$CERTS_DIR/${SITE_URL}.pem"
+KEY_FILE="$CERTS_DIR/${SITE_URL}.key"
+NGINX_CONF="proxy/conf/nginx.conf"
+OPENSSL_CONF="openssl.conf"
+
+# Generate NGINX & OPENSSL configuration files
+envsubst '${PORT} ${SITE_URL}' < proxy/conf/nginx.template.conf > "$NGINX_CONF"
+envsubst '${SITE_URL}' < openssl.template.conf > "$OPENSSL_CONF"
+
+# Generate SSL certificates
+mkdir -p "$CERTS_DIR"
+openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+  -keyout "$KEY_FILE" \
+  -out "$CERT_FILE" \
+  -config "$OPENSSL_CONF"
+
+# Update /etc/hosts to map bare SITE_URL to 127.0.0.1 (managed entry)
+HOSTS_LINE="127.0.0.1 ${SITE_URL} # wordpress-https"
+echo "Ensuring /etc/hosts has a managed entry for ${SITE_URL}..."
+# Remove any previous managed line(s) we created
+sudo sed -i '' '/# wordpress-https$/d' /etc/hosts || true
+# Append a fresh line
+echo "$HOSTS_LINE" | sudo tee -a /etc/hosts >/dev/null
+
+# Add certificate to the macOS keychain
+sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$CERT_FILE"
+
+# Start Docker containers
+docker-compose down
+docker-compose up -d
+
+# Verify SSL setup with retries
+for attempt in {1..10}; do
+  echo "Verifying SSL setup (attempt $attempt/10)..."
+  HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" --cacert "$CERT_FILE" "https://${SITE_URL}" || true)
+  if [[ "$HTTP_CODE" == "200" || "$HTTP_CODE" == "302" ]]; then
+    echo "Server is online with HTTP code $HTTP_CODE."
+    break
+  fi
+  sleep 2
+done
+
+if [[ "$HTTP_CODE" != "200" && "$HTTP_CODE" != "302" ]]; then
+  echo "Error: Server did not come online after multiple attempts. Check your setup."
+  exit 1
+fi
+
+# Open the site in the default browser
+open "https://${SITE_URL}/"

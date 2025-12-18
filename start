@@ -1,0 +1,15 @@
+#!/bin/bash
+
+set -e
+set -o allexport; source .env; set +o allexport
+
+# Start existing containers if present; otherwise create and run without tearing down
+if ! docker-compose start; then
+  docker-compose up -d
+fi
+
+# Give the proxy a moment to accept connections
+sleep 2
+
+# Open the site
+open "https://${SITE_URL}/"

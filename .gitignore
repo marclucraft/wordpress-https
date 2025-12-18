@@ -1,0 +1,6 @@
+.DS_Store
+.env
+plugins/*
+openssl.conf
+proxy/certs/*
+proxy/conf/nginx.conf

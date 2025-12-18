@@ -1,0 +1,10 @@
+#!/bin/bash
+
+set -e  # Exit on any error
+set -o allexport; source .env; set +o allexport
+
+# Get the name of the container using port 8080
+container_name=$(docker ps -f "publish=${PORT}" -q)
+
+# Start a bash shell in the container
+docker exec -it $container_name bash

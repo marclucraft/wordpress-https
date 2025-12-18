@@ -1,0 +1,6 @@
+#!/bin/bash
+
+set -e  # Exit on any error
+set -o allexport; source .env; set +o allexport
+
+docker exec -it 'wordpress-https-db-1' mysql -u ${MYSQL_USER} -p ${MYSQL_DATABASE}

@@ -1,0 +1,58 @@
+services:
+  proxy:
+    image: nginx
+    ports:
+      - ${PORT}:80
+      - 443:443
+    volumes:
+      - ./proxy/conf/nginx.conf:/etc/nginx/nginx.conf
+      - ./proxy/certs:/etc/nginx/certs
+    depends_on:
+      - wp
+      - pma
+    networks:
+    - wordpress-https
+
+  wp:
+    image: wordpress:latest
+    expose:
+      - "80" # Only expose internally
+    volumes:
+      - ${WP_CONTENT}:/var/www/html/wp-content/plugins
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_NAME: ${MYSQL_DATABASE}
+      WORDPRESS_DB_USER: ${MYSQL_USER}
+      WORDPRESS_DB_PASSWORD: ${MYSQL_PASSWORD}
+      WORDPRESS_TABLE_PREFIX: ${WORDPRESS_TABLE_PREFIX}
+    depends_on:
+      - db
+    networks:
+      - wordpress-https
+
+  pma:
+    image: phpmyadmin:latest
+    expose:
+      - "80" # Only expose internally
+    environment:
+      PMA_HOST: db
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    networks:
+      - wordpress-https
+
+  db:
+    image: mysql:latest
+    expose:
+      - "3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    networks:
+      - wordpress-https
+
+networks:
+  wordpress-https:
+    name: wordpress-https
+    driver: bridge
