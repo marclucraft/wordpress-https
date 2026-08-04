@@ -11,14 +11,16 @@ services:
       - wp
       - pma
     networks:
-    - wordpress-https
+      - wordpress-https
 
   wp:
     image: wordpress:latest
     expose:
       - "80" # Only expose internally
     volumes:
-      - ${WP_CONTENT}:/var/www/html/wp-content/plugins
+      - ${WP_PLUGINS}:/var/www/html/wp-content/plugins
+      - ${WP_MU_PLUGINS}:/var/www/html/wp-content/mu-plugins
+      - ${ONESIGNAL_SRC}:/var/www/html/wp-content/plugins/onesignal-free-web-push-notifications
     environment:
       WORDPRESS_DB_HOST: db
       WORDPRESS_DB_NAME: ${MYSQL_DATABASE}

@@ -1,6 +1,7 @@
 .DS_Store
 .env
 plugins/*
+mu-plugins/*
 openssl.conf
 proxy/certs/*
 proxy/conf/nginx.conf
